@@ -1,6 +1,6 @@
 # Harness Map
 
-Lookup table for `prune` step 1. When no harness argument is given, auto-detect the currently running harness (from your own runtime identity, loaded system prompt paths, or active config directory) and discover only that harness's existing paths (plus Shared `.agents/` if your harness loads it). When `all` is passed, discover every harness present; when a harness name (e.g. `claude`, `codex`, `agy`) is passed, restrict to that harness.
+Lookup table for `prune` step 1. When no harness argument is given, auto-detect the currently running harness (from your own runtime identity, loaded system prompt paths, or active config directory) and discover its existing paths; in **project mode**, also include any sibling repo instruction/rule files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, etc.) present in the workspace for cross-file deduplication; in **global mode**, stay scoped to the active harness (plus Shared `.agents/skills/` if it loads them). When `all` is passed, discover every harness present; when a harness name (e.g. `claude`, `codex`, `agy`) is passed, restrict strictly to that harness.
 
 ## Shared Cross-Agent (`.agents/`)
 
