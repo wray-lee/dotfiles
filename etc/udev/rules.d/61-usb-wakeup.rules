@@ -1,0 +1,6 @@
+# Enable USB wakeup so a USB keyboard can wake the system from s2idle.
+# This machine exposes only s2idle (no S3). Root hubs are the blocker: their
+# power/wakeup is disabled by default; the keyboard (bDeviceClass 00) is enabled
+# but cannot signal through a disabled parent hub. Cameras/BT are left alone.
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{bDeviceClass}=="09", ATTR{power/wakeup}="enabled"
+ACTION=="add|change", SUBSYSTEM=="usb", ATTR{bDeviceClass}=="00", ATTR{power/wakeup}="enabled"
