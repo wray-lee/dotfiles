@@ -8,3 +8,4 @@ if [ -z "${DISPLAY}" ] && [ -z "${WAYLAND_DISPLAY}" ] && [ "${XDG_VTNR:-0}" -eq 
         Hyprland
     fi
 fi
+export PATH="/home/wray/.local/bin:$PATH"
