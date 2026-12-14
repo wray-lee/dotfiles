@@ -1,6 +1,6 @@
 """Universal isolated runner for the blind-benchmark skill.
 
-Reads blind-benchmark.json, normalizes and leak-audits prepared main-body texts
+Reads blind-benchmark.json, normalizes and leak-audits prepared texts (main body, plus Methods in full scope)
 (the audit runs on the exact text the reviewer will read), shuffles them into
 paper-A.txt..paper-Z.txt inside a fresh neutral temp directory, runs isolated
 headless reviewer(s) (--restricted --tools Read: no settings files, no CLAUDE.md,
@@ -55,9 +55,14 @@ YEAR_DATE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Shared by the blinding audit (draft_tag) and the hygiene gate (placeholder)
+PLACEHOLDER_RE = re.compile(r"\[(?:AUTHOR|TODO|FIXME|PENDING|TBD|INSERT|DATE|TEST|CITE|REF)\b[^\]]*\]", re.IGNORECASE)
+DOI_RE = re.compile(r"\b10\.\d{4,9}/[^\s]+", re.IGNORECASE)
+URL_RE = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
+
 DEFAULT_HARD_LEAK_PATTERNS = {
-    "doi": re.compile(r"\b10\.\d{4,9}/[^\s]+", re.IGNORECASE),
-    "url": re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE),
+    "doi": DOI_RE,
+    "url": URL_RE,
     "code_host": re.compile(r"\b(?:github\.com|gitlab\.com|zenodo\.org|figshare\.com|huggingface\.co)/\S+", re.IGNORECASE),
     "email": re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),
     "orcid": re.compile(r"\b\d{4}-\d{4}-\d{4}-\d{3}[\dX]\b"),
@@ -65,7 +70,7 @@ DEFAULT_HARD_LEAK_PATTERNS = {
     "arxiv_id": re.compile(r"\barXiv:\s*\d{4}\.\d{4,5}", re.IGNORECASE),
     "osf_id": re.compile(r"\bosf\.io/\w+", re.IGNORECASE),
     "preprint_server": re.compile(r"\b(?:bioRxiv|medRxiv|ChemRxiv|PsyArXiv|SSRN)\b", re.IGNORECASE),
-    "draft_tag": re.compile(r"\[(?:AUTHOR|TODO|FIXME|PENDING|TBD|INSERT|DATE)\b[^\]]*\]", re.IGNORECASE),
+    "draft_tag": PLACEHOLDER_RE,
     "venue_box": re.compile(r"\b(?:STAR\s+Methods|eLife\s+digest|In\s+Brief|Significance\s+Statement|Key\s+Resources\s+Table)\b", re.IGNORECASE),
     "latex_cmd": re.compile(r"\\(?:section|subsection|cite|ref|label|emph|textbf|begin|end|includegraphics)\b"),
     "xml_html_tag": re.compile(r"</?(?:sec|p|italic|bold|xref|fig|table-wrap|sup|sub|disp-formula)\b[^>]*>", re.IGNORECASE),
@@ -73,14 +78,45 @@ DEFAULT_HARD_LEAK_PATTERNS = {
     "local_path": re.compile(r"(?:(?<!\w)[A-Za-z]:[\\/]|/Users/|/home/|/mnt/[a-z]/)\S+"),
 }
 
+SCOPES = ("main", "full")
+METHODS_HEADING = "METHODS"
+
+# Reviewer-facing description of what each file holds, per scope
+SCOPE_NOTES = {
+    "main": (
+        "Each file contains only the main text (abstract, introduction, main results, discussion). "
+        "For every paper alike, the methods/appendices, references, figures, figure legends, tables, "
+        "supplementary material, author information, and venue formatting were removed, and every citation "
+        "is shown as [ref]. Judge each paper on its text alone; do not penalize the missing figures or methods, "
+        "which are absent for all {n_papers}, and do not try to identify the papers or search for them."
+    ),
+    "full": (
+        "Each file contains the main text (abstract, introduction, main results, discussion) followed by the "
+        "full methods under one plain METHODS heading. For every paper alike, the references, figures, figure "
+        "legends, tables, supplementary material, author information, availability statements, and venue "
+        "formatting were removed, and every citation is shown as [ref]. Judge each paper on its text, methods "
+        "included; do not penalize the missing figures, which are absent for all {n_papers}, and do not try to "
+        "identify the papers or search for them."
+    ),
+}
+SCOPE_DIMENSIONS = {
+    "main": "five dimensions: (a) importance and framing of the question; (b) strength of evidence and "
+            "methodological/analytical rigor; (c) storyline and readability; (d) restraint of conclusions "
+            "(claims proportionate to evidence); (e) naturalness and clarity of the language",
+    "full": "six dimensions: (a) importance and framing of the question; (b) strength of evidence and "
+            "methodological/analytical rigor; (c) storyline and readability; (d) restraint of conclusions "
+            "(claims proportionate to evidence); (e) naturalness and clarity of the language; (f) the methods "
+            "section itself: completeness for replication, concision, and consistency with the main text",
+}
+
 PROMPT_TEMPLATE = """You are a senior {discipline} reviewer who regularly reviews for {venue_tier}.
 
-The current directory holds {n_papers} manuscripts, {file_range}. Each file contains only the main text (abstract, introduction, main results, discussion). For every paper alike, the methods/appendices, references, figures, figure legends, tables, supplementary material, author information, and venue formatting were removed, and every citation is shown as [ref]. Judge each paper on its text alone; do not penalize the missing figures or methods, which are absent for all {n_papers}, and do not try to identify the papers or search for them.
+The current directory holds {n_papers} manuscripts, {file_range}. {scope_note}
 
 Read all {n_papers} files in full, then write a comparative review in {review_language} with these parts:
 
 1. Overall ranking, best to worst, with one or two sentences of justification for each position.
-2. A comparison table scoring each paper from 1 to 10 on five dimensions: (a) importance and framing of the question; (b) strength of evidence and methodological/analytical rigor; (c) storyline and readability; (d) restraint of conclusions (claims proportionate to evidence); (e) naturalness and clarity of the language. Add one line explaining the scores in each dimension.
+2. A comparison table scoring each paper from 1 to 10 on {dimensions}. Add one line explaining the scores in each dimension.
 3. For each paper: its two or three main strengths, its two or three main weaknesses, and the three to five core objections you would raise as a reviewer, each specific enough for the authors to act on.
 4. Which papers read as ready for a venue of this tier, which would need major revision or rejection, and why.
 
@@ -171,13 +207,80 @@ def compile_forbid_pattern(term: str, case_sensitive: bool) -> re.Pattern[str]:
     return re.compile(f"{prefix}{esc}{suffix}", flags)
 
 
+TOP_HEADINGS = {"ABSTRACT", "INTRODUCTION", "RESULTS", "MAIN", "DISCUSSION", METHODS_HEADING}
+
+
+def methods_check(text: str) -> tuple[int | None, list[str]]:
+    """(word count of the METHODS section, layout problems); count is None without a METHODS line.
+
+    The section runs from the METHODS line to the next top heading; full scope needs exactly
+    one non-empty METHODS section placed last.
+    """
+    lines = text.split("\n")
+    idx = [i for i, ln in enumerate(lines) if ln == METHODS_HEADING]
+    if not idx:
+        return None, []
+    problems = [] if len(idx) == 1 else [f"{len(idx)} '{METHODS_HEADING}' lines"]
+    after = lines[idx[0] + 1:]
+    nxt = next((i for i, ln in enumerate(after) if ln in TOP_HEADINGS), None)
+    if nxt is not None:
+        problems.append(f"top heading '{after[nxt]}' after '{METHODS_HEADING}' (Methods must come last)")
+        after = after[:nxt]
+    words = len(re.findall(r"\b\w+\b", "\n".join(after)))
+    if words == 0:
+        problems.append(f"'{METHODS_HEADING}' section is empty")
+    return words, problems
+
+
+# Draft artifacts no reader should see; scanned on the target's own reader-facing text
+# (main, Methods and Supplement), separately from the blinding audit.
+HYGIENE_PATTERNS = {
+    "placeholder": PLACEHOLDER_RE,
+    "bare_marker": re.compile(r"\b(?:TODO|FIXME|TBD|XXX)\b"),
+    # Hex ids of 7+ chars with a digit and a letter: commit ids, hashes, truncated hashes.
+    # Scanned with URLs and DOIs blanked out (their fragments look hex); e-locators (e1001863) excluded.
+    "hex_id": re.compile(r"\b(?!e\d+\b)(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,64}\b"),
+    "local_path": DEFAULT_HARD_LEAK_PATTERNS["local_path"],
+    "internal_note": re.compile(r"^\s*(?:#+\s*)?(?:placeholders?|notes? to (?:self|authors?)|internal notes?)\s*:?\s*$",
+                                re.IGNORECASE | re.MULTILINE),
+}
+
+
+# DOIs and URLs, including PDF text that breaks them across one line ("10.1\n007/bf0194", "https:\n//...");
+# masking may also swallow the first token of the next line, which only matters for hex_id.
+HEX_MASK_RE = re.compile(r"\b10\.\d+(?:\n\d+)?/\S+(?:\n\S+)?|https?:\n?//\S+(?:\n\S+)?|www\.\S+(?:\n\S+)?",
+                         re.IGNORECASE)
+
+
+def hygiene_scan(text: str) -> dict[str, list[str]]:
+    """Every hit (no cap) as 'line: match'."""
+    # Blanks of the same length that keep every newline, so offsets and line numbers stay true
+    masked = HEX_MASK_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+    hits: dict[str, list[str]] = {}
+    for name, pat in HYGIENE_PATTERNS.items():
+        src = masked if name == "hex_id" else text
+        found = [f"{src.count(chr(10), 0, m.start()) + 1}: {m.group(0).strip()[:80]}" for m in pat.finditer(src)]
+        if found:
+            hits[name] = found
+    return hits
+
+
 def audit_text(
     text: str,
     forbid_terms: list[str],
     forbid_exact: list[str],
     check_years: bool = True,
+    scope: str = "main",
 ) -> dict:
     hard_hits: dict[str, list[str]] = {}
+    # Every file must match the scope, or the one odd file stands out
+    m_words, m_problems = methods_check(text)
+    if scope == "full" and m_words is None:
+        hard_hits["missing_methods_heading"] = [f"no line '{METHODS_HEADING}' (full scope needs one)"]
+    if scope == "full" and m_problems:
+        hard_hits["methods_layout"] = m_problems
+    if scope == "main" and m_words is not None:
+        hard_hits["methods_in_main_scope"] = [f"line '{METHODS_HEADING}' present (main scope strips Methods)"]
     for name, pat in DEFAULT_HARD_LEAK_PATTERNS.items():
         matches = pat.findall(text)
         if matches:
@@ -213,6 +316,7 @@ def audit_text(
 
     return {
         "words": words,
+        "methods_words": m_words,
         "refs": refs,
         "paragraphs": len(paras),
         "max_para_chars": max_para_chars,
@@ -400,8 +504,10 @@ def check_config_mode(cfg: dict, config_path: Path) -> int:
     warnings = []
     if any(k in model.lower() for k in TOP_TIER_MODELS) and max_conc > 3:
         warnings.append(f"top-tier model '{model}' has maxConcurrent={max_conc} > 3")
+    scope = cfg.get("scope", "main")
     summary = {
         "config_path": str(config_path),
+        "scope": scope,
         "reviewer": cfg["reviewer"],
         "collector": cfg.get("collector"),
         "comparators": cfg.get("comparators"),
@@ -412,7 +518,7 @@ def check_config_mode(cfg: dict, config_path: Path) -> int:
         "temp_dir": str(tmp_base),
         "ancestor_instruction_files": ancestors,
         "warnings": warnings,
-        "ok": bool(cli_path) and not missing_flags and not ancestors,
+        "ok": bool(cli_path) and not missing_flags and not ancestors and scope in SCOPES,
     }
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0 if summary["ok"] else 1
@@ -560,6 +666,34 @@ def self_test() -> int:
     assert "forbid:Current Biology" in hits, hits
     assert "local_path" in audit_text("see D:/Projects/x/draft.tex", [], [])["hard_hits"]
     assert "local_path" not in audit_text("see https://example.org/a", [], [])["hard_hits"]
+    # Full scope needs exactly one non-empty METHODS section, placed last
+    full = prepare_text("RESULTS\nWe found it.\n\nMETHODS\n## Animals\nTwenty crickets were used.", 0)
+    assert methods_check(full) == (5, []) and not audit_text(full, [], [], scope="full")["hard_hits"], full
+    assert "missing_methods_heading" in audit_text("RESULTS\nx.", [], [], scope="full")["hard_hits"]
+    assert "methods_in_main_scope" in audit_text(full, [], [], scope="main")["hard_hits"]
+    empty = audit_text("RESULTS\nx.\n\nMETHODS", [], [], scope="full")
+    assert empty["methods_words"] == 0 and "methods_layout" in empty["hard_hits"], empty
+    early = "RESULTS\nx.\n\nMETHODS\nTwo words.\n\nDISCUSSION\nMany more words follow here."
+    assert methods_check(early)[0] == 2 and "methods_layout" in audit_text(early, [], [], scope="full")["hard_hits"]
+    assert "methods_layout" in audit_text(full + "\nMETHODS\nagain\n", [], [], scope="full")["hard_hits"]
+    assert "STAR Methods" in str(audit_text("See STAR Methods.", [], [])["hard_hits"])
+    # Audit and hygiene share one placeholder rule
+    assert "draft_tag" in audit_text("as shown [TEST: value] here", [], [])["hard_hits"]
+    for sc in SCOPES:
+        p = PROMPT_TEMPLATE.format(discipline="d", venue_tier="v", n_papers=3, file_range="r",
+                                   scope_note=SCOPE_NOTES[sc].format(n_papers=3), dimensions=SCOPE_DIMENSIONS[sc],
+                                   review_language="English", max_words=10)
+        assert ("METHODS heading" in p) == (sc == "full") and "{" not in p, p
+    # Hygiene catches draft artifacts and leaves ordinary prose alone
+    h = hygiene_scan("x [TEST: fill] y\ncode at commit 363c446\nsha 5030654b9e1f\nPlaceholders\nTODO later")
+    assert {"placeholder", "hex_id", "internal_note", "bare_marker"} <= set(h), h
+    assert hygiene_scan("We tested 20 animals at 42.3 ms; effects faded by day 12.") == {}, "false positive"
+    # Every hit is reported (no cap); DOI/URL fragments are not hex ids; line numbers survive the masking
+    assert len(hygiene_scan("[AUTHOR: x]\n" * 25)["placeholder"]) == 25
+    refs = ("Ref https://doi.org/10.1007/bf01940534 and 10.1016/j.cub.2019.214a047.\ncommit 363c446\n"
+            "Exp, 1988. doi: 10.1\n007/bf01940534.\nChem, 1964. doi: 10.1021/ac60\n214a047.\n"
+            "PLoS Biol, 12(5):\ne1001863, 2014. https:\n//example.org/a1b2c3d4e5\nsha 5030654b9e1f")
+    assert hygiene_scan(refs) == {"hex_id": ["2: 363c446", "10: 5030654b9e1f"]}, hygiene_scan(refs)
     # Line-span coverage
     assert spans_cover(10, [(1, 10)]) and spans_cover(10, [(6, 10), (1, 5)])
     assert not spans_cover(10, [(1, 4), (6, 10)]) and not spans_cover(10, [])
@@ -608,8 +742,8 @@ def main() -> int:
     ap.add_argument("--check-config", action="store_true", help="Validate config, CLI flags, and neutral temp path.")
     ap.add_argument("--self-test", action="store_true", help="Offline checks of text and transcript logic.")
     ap.add_argument("--audit-only", type=Path, help="Normalize & leak-audit all .txt files in this directory.")
-    ap.add_argument("--target", type=Path, help="Prepared main-body .txt for the target manuscript.")
-    ap.add_argument("--comparators", type=Path, nargs="+", help="Prepared main-body .txt files for comparators.")
+    ap.add_argument("--target", type=Path, help="Prepared .txt for the target manuscript.")
+    ap.add_argument("--comparators", type=Path, nargs="+", help="Prepared .txt files for comparators.")
     ap.add_argument("--out-dir", type=Path, help="Output directory for blind-key, raw reviews, transcripts, and logs.")
     ap.add_argument("--discipline", default="scientific research", help="Field label for reviewer persona.")
     ap.add_argument("--venue-tier", default="leading peer-reviewed journals in this field", help="Target venue tier.")
@@ -623,13 +757,23 @@ def main() -> int:
     ap.add_argument("--no-year-check", action="store_true", help="Skip year/date warning check.")
     ap.add_argument("--allow-leaks", action="store_true", help="Do not fail closed on hard leak hits (not recommended).")
     ap.add_argument("--keep-neutral", action="store_true", help="Keep neutral temp dir and CLI project dir after run for audit.")
+    ap.add_argument("--scope", choices=SCOPES, help="main = main text only; full = main text + METHODS (default: config 'scope').")
+    ap.add_argument("--hygiene", type=Path, nargs="+",
+                    help="Scan the target's reader-facing text files (main, Methods, Supplement) for draft artifacts; exit 1 on any hit.")
     args = ap.parse_args()
 
     if args.self_test:
         return self_test()
+    if args.hygiene:
+        report = {str(f): hygiene_scan(f.read_text(encoding="utf-8", errors="replace")) for f in args.hygiene}
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 1 if any(report.values()) else 0
     cfg = load_config(args.config)
     if args.check_config:
         return check_config_mode(cfg, args.config)
+    scope = args.scope or cfg.get("scope", "main")
+    if scope not in SCOPES:
+        raise ValueError(f"scope must be one of {SCOPES}, got {scope!r}")
 
     forbid_terms = [t.strip() for t in args.forbid if t.strip()]
     forbid_exact = [t.strip() for t in args.forbid_exact if t.strip()]
@@ -644,14 +788,14 @@ def main() -> int:
         any_hard = False
         for f in files:
             res = audit_text(prepare_text(f.read_text(encoding="utf-8"), wrap_width), forbid_terms, forbid_exact,
-                             check_years=not args.no_year_check)
+                             check_years=not args.no_year_check, scope=scope)
             report[f.name] = res
             any_hard = any_hard or bool(res["hard_hits"])
         print(json.dumps(report, indent=2, ensure_ascii=False))
         return 1 if (any_hard and not args.allow_leaks) else 0
 
     if not args.target or not args.comparators or not args.out_dir:
-        ap.error("--target, --comparators, and --out-dir are required unless using --check-config, --self-test or --audit-only.")
+        ap.error("--target, --comparators, and --out-dir are required unless using --check-config, --self-test, --audit-only or --hygiene.")
 
     entries = [("TARGET", args.target)] + [(f"COMP_{i+1}", p) for i, p in enumerate(args.comparators)]
     if len(entries) > 26:
@@ -669,10 +813,19 @@ def main() -> int:
     any_hard = False
     for role, path in entries:
         prepared = prepare_text(path.read_text(encoding="utf-8"), wrap_width)
-        aud = audit_text(prepared, forbid_terms, forbid_exact, check_years=not args.no_year_check)
+        aud = audit_text(prepared, forbid_terms, forbid_exact, check_years=not args.no_year_check, scope=scope)
         prepared_texts[role] = prepared
         audit_report[role] = {"source": str(path), **aud}
         any_hard = any_hard or bool(aud["hard_hits"])
+
+    if scope == "full":
+        # A Methods section far longer or shorter than every comparator's can identify the target
+        comp = [audit_report[r]["methods_words"] for r, _ in entries[1:] if audit_report[r]["methods_words"] is not None]
+        tgt = audit_report["TARGET"]["methods_words"]
+        if comp and tgt is not None and not (0.5 * min(comp) <= tgt <= 1.5 * max(comp)):
+            run_warnings.append(f"methods length asymmetry: target {tgt} words vs comparators {min(comp)}-{max(comp)}; "
+                                "length alone may identify the target")
+            print("WARNING: " + run_warnings[-1], file=sys.stderr)
 
     (args.out_dir / "leak-audit.json").write_text(
         json.dumps(audit_report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -698,6 +851,8 @@ def main() -> int:
         venue_tier=args.venue_tier,
         n_papers=len(entries),
         file_range=file_range,
+        scope_note=SCOPE_NOTES[scope].format(n_papers=len(entries)),
+        dimensions=SCOPE_DIMENSIONS[scope],
         review_language=review_lang,
         max_words=max_words,
     )
@@ -713,7 +868,8 @@ def main() -> int:
     with ThreadPoolExecutor(max_workers=workers) as pool:
         runs_summary = list(pool.map(run, range(1, count + 1)))
 
-    summary = {"config": str(args.config), "base_seed": base_seed, "warnings": run_warnings, "runs": runs_summary}
+    summary = {"config": str(args.config), "scope": scope, "base_seed": base_seed, "warnings": run_warnings,
+               "runs": runs_summary}
     (args.out_dir / "audit-summary.json").write_text(
         json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
