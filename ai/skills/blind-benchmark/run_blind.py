@@ -55,8 +55,10 @@ YEAR_DATE_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Shared by the blinding audit (draft_tag) and the hygiene gate (placeholder)
-PLACEHOLDER_RE = re.compile(r"\[(?:AUTHOR|TODO|FIXME|PENDING|TBD|INSERT|DATE|TEST|CITE|REF)\b[^\]]*\]", re.IGNORECASE)
+# Shared by the blinding audit (draft_tag) and the hygiene gate (placeholder).
+# The bare citation token [ref] is the normalized form, not a placeholder.
+PLACEHOLDER_RE = re.compile(r"\[(?!ref\])(?:AUTHOR|TODO|FIXME|PENDING|TBD|INSERT|DATE|TEST|CITE|REF)\b[^\]]*\]",
+                            re.IGNORECASE)
 DOI_RE = re.compile(r"\b10\.\d{4,9}/[^\s]+", re.IGNORECASE)
 URL_RE = re.compile(r"https?://\S+|www\.\S+", re.IGNORECASE)
 
@@ -679,6 +681,8 @@ def self_test() -> int:
     assert "STAR Methods" in str(audit_text("See STAR Methods.", [], [])["hard_hits"])
     # Audit and hygiene share one placeholder rule
     assert "draft_tag" in audit_text("as shown [TEST: value] here", [], [])["hard_hits"]
+    assert "draft_tag" not in audit_text("as shown [ref] and [REF] here", [], [])["hard_hits"]
+    assert {"draft_tag"} <= set(audit_text("see [REF: Smith] and [date]", [], [])["hard_hits"])
     for sc in SCOPES:
         p = PROMPT_TEMPLATE.format(discipline="d", venue_tier="v", n_papers=3, file_range="r",
                                    scope_note=SCOPE_NOTES[sc].format(n_papers=3), dimensions=SCOPE_DIMENSIONS[sc],

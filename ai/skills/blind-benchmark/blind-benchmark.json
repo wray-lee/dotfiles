@@ -1,7 +1,7 @@
 {
   "scope": "full",
   "reviewer": {
-    "model": "opus",
+    "model": "astra",
     "effort": "high",
     "count": 1,
     "maxConcurrent": 3,
