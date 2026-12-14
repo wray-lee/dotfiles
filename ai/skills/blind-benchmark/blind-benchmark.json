@@ -1,0 +1,33 @@
+{
+  "reviewer": {
+    "model": "opus",
+    "effort": "high",
+    "count": 1,
+    "maxConcurrent": 3,
+    "maxWords": 2500,
+    "reviewLanguage": "English",
+    "description": "Context-free blind peer reviewer evaluating anonymized main-body manuscripts side by side."
+  },
+  "collector": {
+    "model": "sub[1m]",
+    "effort": "high",
+    "description": "Finds open-access published comparator papers and prepares normalized main-body plain text."
+  },
+  "comparators": {
+    "count": 4,
+    "preferOpenAccess": true
+  },
+  "runner": {
+    "cli": "claude",
+    "restricted": true,
+    "tools": [
+      "Read"
+    ],
+    "strictMcpConfig": true,
+    "disableAllHooks": true,
+    "disableSlashCommands": true,
+    "timeoutSeconds": 900,
+    "wrapWidth": 0
+  },
+  "notes": "Edit reviewer/collector model, effort, count, or reviewLanguage here without editing SKILL.md. Reviewers always run headless via run_blind.py with --restricted --tools Read --strict-mcp-config in a fresh neutral temp directory: no settings files, no CLAUDE.md, no MCP, file access confined to that directory. --allowedTools is only a pre-approval and does not confine anything when user settings grant bypassPermissions, and Agent subagents inherit project CLAUDE.md, so neither may be used. wrapWidth 0 keeps paragraphs as single lines; full reads are proven from transcript line counts. Set reviewer.count to 2-3 (independent shuffles, capped by maxConcurrent <= 3 for top-tier models) to estimate ranking variance."
+}
