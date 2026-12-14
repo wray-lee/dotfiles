@@ -68,6 +68,8 @@ CAPTION_PT = 12.0
 
 FIG_MAG = 2.3
 BACKUP_FIG_MAG = 1.8
+OVERVIEW_FIG_MAG = 1.0  # small "every panel" overview crops: at least print size
+GIST_PT = 16.0  # on-slide one-line gist under an overview crop
 CROP_DPI = 300.0
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "master_journal_club.pptx"
@@ -163,10 +165,11 @@ def _page_number(slide: Slide, n: int) -> None:
 
 
 def _is_backup(slide: Slide) -> bool:
-    for sh in slide.shapes:
-        if sh.has_text_frame and sh.text_frame.text.upper().startswith("BACKUP"):
-            return True
-    return False
+    """Shared rule (deck_kit.is_backup): section label starts with BACKUP
+    or APPENDIX."""
+    from deck_kit import is_backup
+
+    return is_backup(slide)
 
 
 # ------------------------------------------------------------------- deck
@@ -199,7 +202,7 @@ def header(slide: Slide, section: str, title: str) -> None:
     _text(
         slide, L, 0.30, 9.0, 0.26, section.upper(),
         size=SECTION_PT, color=ACCENT, bold=True,
-    )
+    ).name = "SECTION_label"  # deck_kit.SECTION: found by is_backup
     _text(slide, L, 0.55, W, 0.62, title, size=TITLE_PT, bold=True)
 
 
@@ -237,15 +240,26 @@ def fig(
     minmag: float | None = None,
     backup: bool = False,
     bottom: float | None = None,
+    panels: str = "",
+    overview: bool = False,
+    gist: str = "",
 ) -> tuple[float, float, float, float]:
     """Place a 300-dpi literature crop, assert magnification, cite it.
 
     The crop is fitted inside ``maxw x maxh`` without distortion.  When
     ``bottom`` is given the fitted image is bottom-aligned there.  The
     magnification is display inches over the crop's 300-dpi print width.
-    ``minmag`` can only raise the house floor (2.3x main, 1.8x backup),
-    never lower it.  Returns the placed ``(x, y, w, h)``.
+    ``minmag`` can only raise the house floor (2.3x main, 1.8x backup,
+    1.0x for ``overview`` crops that show remaining panels small), never
+    lower it.  ``panels`` lists the paper panels this crop shows, e.g.
+    ``"1A,1B,1C"``; ``self_check(panels=...)`` uses it to prove that every
+    main-text panel appears in the deck.  An ``overview`` crop must carry
+    a ``gist``: the panel's finding in a few words, printed on the slide
+    (16 pt) under the citation.  Returns the placed ``(x, y, w, h)``.
     """
+    assert not overview or gist.strip(), (
+        f"{Path(path).name}: an overview panel needs an on-slide gist"
+    )
     iw, ih = _image_size(path)
     ar = iw / ih
     w, h = maxw, maxw / ar
@@ -254,7 +268,7 @@ def fig(
     if bottom is not None:
         y = bottom - h
     mag = w / (iw / CROP_DPI)
-    floor = BACKUP_FIG_MAG if backup else FIG_MAG
+    floor = OVERVIEW_FIG_MAG if overview else BACKUP_FIG_MAG if backup else FIG_MAG
     if minmag is not None:
         floor = max(floor, minmag)
     assert mag >= floor, (
@@ -265,9 +279,19 @@ def fig(
     pic = slide.shapes.add_picture(
         str(path), Inches(x), Inches(y), Inches(w), Inches(h)
     )
-    pic.name = f"FIG_{Path(path).stem}"
+    pic.name = f"{'OVW' if overview else 'FIG'}_{Path(path).stem}"
+    # f1BC -> 1B,1C; f5 -> 5 (single-panel figure); f2E_dist -> 2E.
+    # Mixed case ("f4Bmain") is not parsed, so it cannot fake coverage.
+    m = re.fullmatch(r"f(\d+)([A-Z]*|[a-z]*)(?:_.*)?", Path(path).stem)
+    if not panels and m:
+        panels = ",".join(m.group(1) + c for c in m.group(2)) or m.group(1)
+    if panels:
+        pic.name += "|" + ",".join(p.strip().upper() for p in panels.split(","))
     assert pic.width / 914400 == w or abs(pic.width / 914400 - w) < 0.01
     _caption(slide, x, y + h + 0.02, w, src)
+    if gist:
+        _text(slide, x, y + h + 0.28, max(w, 2.8), 0.30, gist,
+              size=GIST_PT, color=INK)
     return x, y, w, h
 
 
@@ -316,15 +340,39 @@ def self_check(
     wpm_main: float = 140.0,
     wpm_backup: float = 155.0,
     strict: bool = True,
+    paper: str | Path | None,
+    panels: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Audit fonts, figure magnification, bullets, notes length and timing.
 
-    Returns a report dict.  With ``strict`` any problem raises.
+    ``paper`` (required) is the paper PDF: every main-text panel found in
+    its legends by ``crop_pdf.legend_panels`` must be shown by some crop
+    placed with ``fig`` (tagged by file name or ``panels=``), on any
+    slide.  ``panels`` can only add to that list.  ``paper=None`` is for
+    demos without a PDF; coverage is then checked against ``panels`` only
+    and a warning is printed.  Returns a report
+    dict.  With ``strict`` any problem raises.
     """
     problems: list[str] = []
+    shown: set[str] = set()
+    required = [p.strip().upper() for p in panels]
+    if paper is None:
+        print("WARNING: no paper PDF given; panel coverage checked only "
+              "against the hand-written list")
+    else:
+        from crop_pdf import legend_panels
+
+        legend = legend_panels(paper)
+        assert legend, f"no 'Fig. N' legends found in {paper}; check the PDF"
+        for f, ps in legend.items():
+            print(f"legend Fig. {f}: {' '.join(ps)}")
+        required = [p for ps in legend.values() for p in ps] + [
+            p for p in required if p not in {q for ps in legend.values() for q in ps}
+        ]
     min_font = math.inf
     min_mag = math.inf
     words_main = words_backup = 0
+    notes_main: list[tuple[int, str, str]] = []
     bullets: list[str] = []
     for n, slide in enumerate(prs.slides, 1):
         backup = _is_backup(slide)
@@ -332,10 +380,15 @@ def self_check(
             if str(sh.shape_type).startswith("PICTURE") and not sh.name.startswith(
                 "SCHEM_"
             ):
+                if "|" in sh.name:
+                    shown.update(sh.name.split("|", 1)[1].split(","))
                 iw = sh.image.size[0]
                 mag = (sh.width / 914400) / (iw / CROP_DPI)
                 min_mag = min(min_mag, mag)
-                floor = BACKUP_FIG_MAG if backup else FIG_MAG
+                floor = (
+                    OVERVIEW_FIG_MAG if sh.name.startswith("OVW_")
+                    else BACKUP_FIG_MAG if backup else FIG_MAG
+                )
                 if mag < floor:
                     problems.append(
                         f"slide {n}: {sh.name} at {mag:.2f}x < {floor}x"
@@ -378,6 +431,9 @@ def self_check(
                 line for line in en.splitlines()
                 if not line.startswith("【Cue】")
             )
+            if not backup:
+                notes_main.append((n, en, text.split("【中文】")[-1]
+                                   if "【中文】" in text else ""))
             words = len(re.findall(r"[A-Za-z][A-Za-z'’-]*", en))
             if backup:
                 words_backup += words
@@ -385,6 +441,10 @@ def self_check(
                 words_main += words
     if bullets:
         problems.extend(f"bullet list on main slide: {b}" for b in bullets)
+    # a crop tagged "5" (whole single-panel figure) covers panel "5"
+    missing = [p for p in required if p not in shown]
+    if missing:
+        problems.append(f"main-text panels not shown anywhere: {missing}")
     minutes_main = words_main / wpm_main
     minutes_backup = words_backup / wpm_backup
     report: dict[str, Any] = {
@@ -396,8 +456,12 @@ def self_check(
         "minutes_main": round(minutes_main, 1),
         "minutes_backup": round(minutes_backup, 1),
         "minutes_total": round(minutes_main + minutes_backup, 1),
+        "panels_missing": missing,
         "problems": problems,
     }
+    from deck_kit import sentence_report  # shared spoken-sentence rule
+
+    sent_line, report["note_sentences"] = sentence_report(notes_main)
     font_txt = "n/a" if math.isinf(min_font) else f"{min_font:g} pt"
     mag_txt = "n/a" if math.isinf(min_mag) else f"{min_mag:.2f}x"
     print(
@@ -407,6 +471,7 @@ def self_check(
         f"{words_backup} words ({minutes_backup:.1f} min at "
         f"{wpm_backup:g} wpm)"
     )
+    print(sent_line + "  [main talk]")
     for p in problems:
         print("  PROBLEM:", p)
     if problems and strict:

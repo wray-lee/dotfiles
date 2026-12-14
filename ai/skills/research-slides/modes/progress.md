@@ -14,6 +14,12 @@ July 2026 deck): Arial, ink `#1A1A1A`, muted grey `#6B7280`, blue accent
 3. Definition / background — one or two **cited** literature figures; define
    the quantity under test before showing anything.
 4. Purpose & framework — what will be measured, drawn as a schematic.
+   - Conclusion-first talks (midterm, conference) put a key-findings page here.
+   - It comes after the background has defined every term the page uses,
+     so the null hypothesis or baseline must be on a slide before any
+     result is stated.
+   - A conclusions page placed right after the title fails audiences who
+     do not yet know the terms.
 5. Methods & setup — device and design, one idea per slide.
 6. Results — one assertion per slide.
 7. Plan — what happens next, with dates.
@@ -29,6 +35,15 @@ relaxes to 1.8x.
 - Results slides: assertion title + figure + at most one short caption
   sentence.  No bullet lists on results slides.
 - The summary is its own text page, never a figure.
+- Every main-talk slide after the title carries the stage bar
+  `kit.progress(s, STAGES, i)`.
+  - It sits in the header row, right of the section label.
+  - `STAGES` are the deck's sections, e.g. `("Introduction", "Methods",
+    "Results", "Discussion", "Summary")`, with outlook counted as discussion.
+  - Title, backup and reference slides carry none.
+  - Call it after `kit.header`. It narrows the section label to end left of
+    the bar, so a label that is too long wraps, and `render_pptx.py` reports
+    the wrap as overflow. Shorten that label.
 - Body text >= 20 pt; captions, footers and page numbers >= 12 pt.
 - Literature crops are placed at >= 2.3x their 300-dpi print size on main
   slides, >= 1.8x on backup slides.  `kit.fig` asserts this, so export
@@ -68,16 +83,27 @@ relaxes to 1.8x.
 
    Fix overflow or cramped text, rebuild, re-render.  `contact.png` gives a
    contact sheet for the final overall check.
-5. Keep `kit.self_check(prs)` in the build.  It asserts the 12 pt floor,
-   the 20 pt body floor and the picture magnification floor, and reports
-   note word counts and speaking time at 140 and 155 wpm.  A 10-minute talk
-   is roughly 1350–1500 English words of notes.
+5. Keep `kit.self_check(prs)` in the build.
+   - It asserts the 12 pt floor, the 20 pt body floor and the picture
+     magnification floor.
+   - It reports main-talk note words and speaking time at 140 and 155 wpm,
+     and backup words separately.
+   - It reports main-talk spoken-sentence length in English and Chinese.
+   - Backup slides are those whose section label starts with BACKUP or
+     APPENDIX (`kit.is_backup`).
+   - A 10-minute talk is roughly 1350–1500 English words of notes.
+   - Fix every sentence-length WARN before delivery.
+6. Before delivery, run the `storyline-review` skill on the deck against
+   the talk's 3-5 sentence storyline: every claim backed by a figure,
+   and the slide titles read in order carry the whole argument.
 
 ## Files
 
 - `assets/master_progress.pptx` — theme, master and layouts only; no slides.
 - `kit/deck_kit.py` — `new_deck`, `blank`, `header`, `body`, `text`, `fig`,
-  `schem`, `cite`, `foot`, `notes`, `booktab`, `self_check`, `set_figures`.
+  `schem`, `cite`, `foot`, `notes`, `booktab`, `progress`, `self_check`,
+  `sentence_report`, `is_backup`, `set_figures`. Run
+  `python kit/deck_kit.py` to self-test the sentence splitter.
 - `kit/render_pptx.py` — approximate PNG renderer; also reports text that
   overflows its box or the slide.
 - `examples/progress_build.py` — six-slide demo deck; start from it.
@@ -92,6 +118,20 @@ relaxes to 1.8x.
   to 300 dpi; images without metadata are treated as 300-dpi crops.
 - `kit.self_check` skips shapes named `SCHEM_*` (schematics are drawn at
   final size, so magnification does not apply to them).
+- Reusing slides from an earlier deck has a part-name trap.
+  - Open the old `.pptx`, drop the unwanted slides, then rename the kept
+    slide parts to consecutive names *before* adding any slide:
+
+    ```python
+    from pptx.opc.packuri import PackURI
+    for i, sl in enumerate(prs.slides, 1):
+        sl.part.partname = PackURI(f"/ppt/slides/slide{i}.xml")
+    ```
+
+  - Otherwise python-pptx names a new slide `slide{len+1}.xml`, which can
+    equal a kept slide's name. One part then silently overwrites the
+    other on save: one slide is lost and another shows up twice.
+  - Renumber page numbers after any reordering.
 - A dense References page is the one exception in the approved deck (9 pt
   bibliography); `kit.text` asserts 12 pt, so build that page with
   python-pptx directly and run `kit.self_check` before adding it (or pass a

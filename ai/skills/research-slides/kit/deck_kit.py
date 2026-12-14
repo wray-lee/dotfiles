@@ -1,6 +1,6 @@
 """House-style kit for research progress-report decks (python-pptx).
 
-Master theme, colours and typography come from the user's July 2026
+Master theme, colors and typography come from the user's July 2026
 progress-report deck (``assets/master_progress.pptx``, slides stripped): plain
 Arial, near-black ink, one blue accent.  Every helper enforces the house
 rules at creation time -- body text at least 20 pt, captions and page
@@ -76,7 +76,7 @@ def _rgb(h: str) -> RGBColor:
 
 
 def _runs(text: str) -> list[tuple[str, bool, str | None]]:
-    """**bold**, and {{red}} / [[blue]] / <<orange>> inline colour markup."""
+    """**bold**, and {{red}} / [[blue]] / <<orange>> inline color markup."""
     out: list[tuple[str, bool, str | None]] = []
     for tok in re.split(r"(\*\*.*?\*\*|\{\{.*?\}\}|\[\[.*?\]\]|<<.*?>>)", text):
         if not tok:
@@ -194,7 +194,7 @@ def _resolve(path: str | os.PathLike[str]) -> Path:
 
 
 def _pil_dpi(im: PILImage.Image) -> float:
-    """Print resolution of a crop, defaulting to 300 dpi when unlabelled."""
+    """Print resolution of a crop, defaulting to 300 dpi when unlabeled."""
     dpi = im.info.get("dpi")
     try:
         value = float(dpi[0])  # type: ignore[index]
@@ -228,7 +228,7 @@ def fig(slide: Slide, path: str | os.PathLike[str], x: float,
     """Place a literature crop, assert its magnification, cite it below.
 
     ``minmag`` is relative to the crop's print size at its stated dpi (300
-    dpi for unlabelled crops): 2.3 for main slides, 1.8 for backups.
+    dpi for unlabeled crops): 2.3 for main slides, 1.8 for backups.
     ``bottom`` may replace ``y`` to place the figure so that its lower edge
     sits at that height.
     """
@@ -295,8 +295,33 @@ def blank(prs: Presentation) -> Slide:
 def header(slide: Slide, section: str, title: str) -> None:
     """Section label (12 pt accent caps) and title (28 pt bold)."""
     text(slide, L, 0.30, 8.0, 0.26, section.upper(), size=12, color=ACCENT,
-         bold=True)
+         bold=True).name = SECTION
     text(slide, L, 0.55, W, 0.62, title, size=28, bold=True, anchor="top")
+
+
+SECTION = "SECTION_label"  # shape name of the header's section label
+
+
+def section_labels(slide: Slide) -> list[Shape]:
+    """The header section label: the shape ``header`` named, or (slides
+    built elsewhere, e.g. reused from an older deck) a short text box at the
+    header position."""
+    named = [sh for sh in slide.shapes if sh.name == SECTION]
+    return named or [
+        sh for sh in slide.shapes
+        if sh.has_text_frame and sh.text_frame.text.strip()
+        and not sh.name.startswith("PROGRESS_")
+        and abs(sh.left / 914400 - L) < 0.10
+        and abs(sh.top / 914400 - 0.30) < 0.10
+        and sh.height / 914400 < 0.40]
+
+
+def is_backup(slide: Slide) -> bool:
+    """Backup or appendix slide: its section label starts with BACKUP or
+    APPENDIX (shared by both kits)."""
+    return any(re.match(r"(BACKUP|APPENDIX)\b",
+                        sh.text_frame.text.strip().upper())
+               for sh in section_labels(slide))
 
 
 def body(slide: Slide, x: float, y: float, w: float, h: float,
@@ -315,6 +340,35 @@ def foot(slide: Slide, citation: str = "") -> None:
         text(slide, L, 7.06, 11.3, 0.26, citation, size=12, color=MUTED)
     text(slide, 12.18, 7.06, 0.60, 0.26, str(_PAGE[0]), size=12, color=MUTED,
          align="right")
+
+
+def progress(slide: Slide, stages: Sequence[str], current: int,
+             w: float = 1.15, gap: float = 0.07) -> None:
+    """Stage bar in the header row, right-aligned: stages already covered
+    pale blue, the current one solid accent, later ones grey.
+
+    Call after ``header``.  The section label box is narrowed to end left
+    of the bar, so a label too long for the room wraps and render_pptx.py
+    reports it as overflow instead of hiding it under the bar.  A stage name
+    too long for its cell (``w`` in at 12 pt, about 13 characters) is also
+    reported by render_pptx.py as overflow; shorten it or pass a larger
+    ``w``."""
+    assert 0 <= current < len(stages), f"current={current} outside stages"
+    x0 = L + W - len(stages) * w - (len(stages) - 1) * gap
+    room = x0 - L - 0.15
+    assert room >= 3.0, f"bar leaves only {room:.2f} in for the section label"
+    label = section_labels(slide)
+    assert label, "no section label found: call progress() after header()"
+    for sh in label:
+        sh.width = min(sh.width, Inches(room))
+    for i, name in enumerate(stages):
+        fill, col = (("D6E4F5", ACCENT) if i < current else
+                     (ACCENT, "FFFFFF") if i == current else (PALE, MUTED))
+        x = x0 + i * (w + gap)
+        rect(slide, x, 0.29, w, 0.27, fill=fill).name = "PROGRESS_bar"
+        text(slide, x, 0.29, w, 0.27, name, size=12, color=col,
+             bold=(i == current), align="center",
+             anchor="middle").name = "PROGRESS_label"
 
 
 def notes(slide: Slide, cue: str, en: str, zh: str) -> None:
@@ -356,6 +410,82 @@ def booktab(slide: Slide, x: float, y: float, widths: Sequence[float],
 
 
 # ---------------------------------------------------------------- checks
+# Spoken notes (SKILL.md): target mean 10-14 English words per sentence,
+# max 20; Chinese about 20-30 characters.  The WARN bands below are the
+# targets plus one unit of slack on the short side (mean 9 words, 15
+# characters), so a deck exactly on target never warns.
+NOTE_EN_MEAN, NOTE_EN_MAX = (9.0, 14.0), 20
+NOTE_ZH_MEAN, NOTE_ZH_MAX = (15.0, 30.0), 45
+# Periods that do not end a sentence.  Titles always precede a name; the
+# other abbreviations end a sentence when a capitalized word follows
+# ("... by Smith et al. Next, ..."), so they are kept only before a
+# lowercase word, a digit, a bracket, or a panel/figure label ("Fig. 2A",
+# "Fig. S2", "panel A").  Known blind spot: single initials ("J. Miller")
+# split; spoken notes rarely use them.
+_TITLE = re.compile(r"\b(?:Dr|Prof|Mr|Mrs|Ms)\.")
+_ABBR = re.compile(r"\b(?:e\.g|i\.e|et al|U\.S|Figs?|Eqs?|Refs?|Tabs?|Secs?|"
+                   r"Chs?|Vols?|Nos?|vs|cf|approx|ca|resp)\."
+                   r"(?=\s*(?:[a-z0-9(\[]|[A-Z]\d|[A-Z]\b(?![.?!]?\s+[A-Z]))|$)")
+_DOT = "\u2024"
+
+
+def _sentences_en(txt: str) -> list[str]:
+    """Split spoken English into sentences.  Abbreviations stay inside
+    their sentence; a period, ? or ! ends one, also when a closing quote
+    or bracket follows it.  Spans without Latin letters (a Chinese script
+    put in the English field) are not English sentences."""
+    g = txt.strip()
+    for rx in (_TITLE, _ABBR):
+        g = rx.sub(lambda m: m.group(0).replace(".", _DOT), g)
+    parts = re.split(r"(?<=[.?!])[\"'”’)\]]*\s+", g)
+    return [s for s in parts if re.search(r"[A-Za-z]", s)]
+
+
+def _sentences_zh(txt: str) -> list[str]:
+    """Chinese sentences end at 。？！ only; ；and …… stay inside, as a
+    listener hears them as pauses within one sentence."""
+    return [s for s in re.split(r"[。？！]", txt) if s.strip()]
+
+
+def sentence_report(notes: Sequence[tuple[int, str, str]]
+                    ) -> tuple[str, dict[str, Any]]:
+    """Spoken-sentence length of speaker notes, given (slide, English,
+    Chinese) triples for the slides to judge (main talk only).  Returns a
+    printable line and the numbers; the line ends in WARN when the notes
+    drift toward written prose (long) or fragments (short)."""
+    en = [(n, s, len(s.split())) for n, e, _ in notes for s in _sentences_en(e)]
+    zh = [(n, s, len(s.strip())) for n, _, z in notes for s in _sentences_zh(z)]
+    if not en and not zh:
+        return "note sentences: none", {}
+    stats: dict[str, Any] = {}
+    warn = []
+    parts = []
+    if en:
+        stats["en_mean"] = round(sum(k for *_, k in en) / len(en), 1)
+        stats["en_over_max"] = round(
+            sum(k > NOTE_EN_MAX for *_, k in en) / len(en), 3)
+        stats["en_longest"] = max(en, key=lambda x: x[2])[::2]
+        lo, hi = NOTE_EN_MEAN
+        if (not lo <= stats["en_mean"] <= hi
+                or stats["en_longest"][1] > NOTE_EN_MAX):
+            warn.append(f"EN aim mean 10-14 words, max {NOTE_EN_MAX}")
+        parts.append(f"EN mean {stats['en_mean']} words, "
+                     f"{stats['en_over_max']:.0%} over {NOTE_EN_MAX}, longest "
+                     f"{stats['en_longest'][1]} (slide {stats['en_longest'][0]})")
+    if zh:
+        stats["zh_mean"] = round(sum(k for *_, k in zh) / len(zh), 1)
+        stats["zh_longest"] = max(zh, key=lambda x: x[2])[::2]
+        lo, hi = NOTE_ZH_MEAN
+        if (not lo <= stats["zh_mean"] <= hi
+                or stats["zh_longest"][1] > NOTE_ZH_MAX):
+            warn.append(f"ZH aim mean 20-30 chars, max {NOTE_ZH_MAX}")
+        parts.append(f"ZH mean {stats['zh_mean']} chars, longest "
+                     f"{stats['zh_longest'][1]} (slide {stats['zh_longest'][0]})")
+    stats["warn"] = warn
+    line = "note sentences: " + "; ".join(parts)
+    return line + ("  <-- WARN: " + "; ".join(warn) if warn else ""), stats
+
+
 def _english_note(text_: str) -> str:
     body_ = text_.split("【中文】")[0]
     if body_.lstrip().startswith("【Cue】"):
@@ -369,9 +499,10 @@ def self_check(prs: Presentation, *, min_font: float = 12.0,
     sizes: list[tuple[float, int]] = []
     body_sizes: list[tuple[float, int]] = []
     pics: list[tuple[float, int, str]] = []
-    words = 0
+    words = {"main": 0, "backup": 0}
     annotated = 0
     longest = (0, 0)
+    notes_main: list[tuple[int, str, str]] = []
     for i, slide in enumerate(prs.slides, 1):
         for sh in slide.shapes:
             if sh.has_text_frame:
@@ -389,8 +520,15 @@ def self_check(prs: Presentation, *, min_font: float = 12.0,
                 pics.append((mag, i, sh.name))
         if slide.has_notes_slide:
             annotated += 1
-            n = len(_english_note(slide.notes_slide.notes_text_frame.text).split())
-            words += n
+            full = slide.notes_slide.notes_text_frame.text
+            en = _english_note(full)
+            n = len(re.findall(r"[A-Za-z][A-Za-z'’-]*", en))
+            if is_backup(slide):
+                words["backup"] += n
+                continue
+            notes_main.append((i, en, full.split("【中文】")[-1]
+                               if "【中文】" in full else ""))
+            words["main"] += n
             if n > longest[0]:
                 longest = (n, i)
 
@@ -413,7 +551,33 @@ def self_check(prs: Presentation, *, min_font: float = 12.0,
     if main_mags:
         assert min(main_mags) >= 2.3 - 1e-6, "main figure below 2.3x"
 
-    print(f"notes: {annotated}/{len(prs.slides)} slides, {words} English words; "
-          f"speaking time {words / 140:.1f} min @140 wpm, "
-          f"{words / 155:.1f} min @155 wpm")
-    print(f"longest slide: {longest[0]} words (slide {longest[1]})")
+    m, b = words["main"], words["backup"]
+    print(f"notes: {annotated}/{len(prs.slides)} slides; main talk {m} English "
+          f"words, {m / 140:.1f} min @140 wpm, {m / 155:.1f} min @155 wpm; "
+          f"backup {b} words")
+    print(f"longest main slide: {longest[0]} words (slide {longest[1]})")
+    print(sentence_report(notes_main)[0] + "  [main talk]")
+
+
+if __name__ == "__main__":  # self-test of the sentence splitter
+    def n_words(txt: str) -> list[int]:
+        return [len(s.split()) for s in _sentences_en(txt)]
+    cases = {
+        # abbreviations inside a sentence stay inside it
+        "As Smith et al. showed in Fig. 2A, the response, e.g. the escape, "
+        "is faster vs. baseline. Next, the device.": [17, 3],
+        "See Fig. S2 and Dr. Lee's data. Done.": [7, 1],
+        "The U.S. sample was small. Then it grew.": [5, 3],
+        # an abbreviation that ends a sentence ends it
+        "The response was shown by Smith et al. Next, the device.": [8, 3],
+        "This was replicated in the U.S. We then moved on.": [6, 4],
+        # decimals, closing quotes and brackets, Chinese in the EN field
+        "The p value is 0.005. It fell.": [5, 2],
+        'He said "go." Then we left (at last.) Fine.': [3, 5, 1],
+        "第一句话很长但是还能够听懂。第二句。": [],
+    }
+    for txt, want in cases.items():
+        assert n_words(txt) == want, (txt, n_words(txt), want)
+    _, st = sentence_report([(1, "", "第一句很短。第二句也很短！")])
+    assert st["zh_mean"] == 5.5 and "en_mean" not in st and st["warn"], st
+    print("sentence_report self-test passed")

@@ -26,8 +26,21 @@ are figure-led with one sentence beside the figure, so body is 32 pt
 (floor 28).  Do not unify them.
 
 Rules common to both modes:
+- All English text (slides, notes, docs) uses American spelling: behavior, color, modeling, analyze.
 - Never overwrite a deck the user has edited by hand; write a new file name.
 - Every literature figure carries its citation directly under it.
 - Main slides: no bullet lists; the first sentence of each speaker note is
   the conclusion; notes never read out numbers already printed on a figure.
+- Speaker notes are spoken sentences, because listeners spend their attention
+  on the content:
+  - one idea per sentence; it may carry its own reason or contrast
+    ("..., so ...", "..., but ...");
+  - 10-14 words, max 20;
+  - subject and verb first;
+  - join signposts to their content ("In panel A, the ...");
+  - Chinese sentences (ending at 。？！) run about 20-30 characters.
+
+  Both extremes failed in real talks: written prose (mean 16 words, max 47)
+  overloaded listeners, and fragments such as "First box." (mean 7) lost the
+  logic.  `self_check` prints the sentence statistics and flags drift.
 - Render every slide and look at it before reporting done.

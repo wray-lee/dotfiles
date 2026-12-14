@@ -138,6 +138,7 @@ def results_figure(out: Path) -> Path:
 def build(out_path: Path, figs: Path) -> None:
     kit.set_figures(figs)
     prs = kit.new_deck()
+    stages = ("Introduction", "Methods", "Results", "Summary")
 
     # 1  title
     s = kit.blank(prs)
@@ -154,10 +155,9 @@ def build(out_path: Path, figs: Path) -> None:
         s,
         "示例：这套模板长什么样",
         "This deck is a worked example of the house slide style. It walks "
-        "through the six-slide skeleton I use for progress reports: one "
+        "through the six-slide skeleton for progress reports. That is one "
         "question, a cited background, a framework, one result, and a "
-        "summary. I will start with the single question that frames the "
-        "whole talk.",
+        "summary. I start with the single question behind the whole talk.",
         "这份幻灯是 house style 的示例。它走一遍进度报告常用的六页骨架：一个"
         "问题、有引用的背景、一个框架、一个结果和总结。先从贯穿整个报告的"
         "那个问题开始。",
@@ -166,6 +166,7 @@ def build(out_path: Path, figs: Path) -> None:
     # 2  one-question opener
     s = kit.blank(prs)
     kit.header(s, "THE QUESTION", "One question for this talk")
+    kit.progress(s, stages, 0)
     kit.text(s, 0.9, 2.25, 11.5, 2.30,
              "Does a second cue change the decision itself, or only make the "
              "same decision faster?", size=40, bold=True)
@@ -176,10 +177,10 @@ def build(out_path: Path, figs: Path) -> None:
     kit.notes(
         s,
         "一个问题：第二个线索改变决策吗",
-        "The whole report turns on one question: does a second cue change "
-        "the decision itself, or only make the same decision faster? That "
-        "distinction decides what I have to measure. To make the question "
-        "testable, I first need a definition.",
+        "The whole report turns on one question. Does a second cue change "
+        "the decision itself, or only make it faster? That distinction "
+        "decides what I have to measure. To make the question testable, I "
+        "first need a definition.",
         "整个报告只围绕一个问题：第二个线索是改变了决策本身，还是只是让同一个"
         "决策更快？这个区分决定了我要测什么。要让它可检验，先要有一个定义。",
     )
@@ -187,6 +188,7 @@ def build(out_path: Path, figs: Path) -> None:
     # 3  background with a cited figure
     s = kit.blank(prs)
     kit.header(s, "BACKGROUND", "Faster is not the same as integrated")
+    kit.progress(s, stages, 0)
     kit.fig(s, "literature_panel.png", 0.55, 1.35, 7.9, 4.75,
             "Example et al., 2025")
     kit.body(s, 8.25, 1.45, 4.55, 4.4,
@@ -199,8 +201,8 @@ def build(out_path: Path, figs: Path) -> None:
         s,
         "两个线索不等于整合",
         "Two cues together are not automatically integration. The published "
-        "work shows that a second cue changes the response, but a change in "
-        "speed alone is also what a simple race predicts. That definition "
+        "work shows that a second cue changes the response. But a change in "
+        "speed alone is also what a simple race predicts. So this definition "
         "fixes what I have to measure.",
         "两个线索一起出现，并不自动等于整合。已发表的工作显示第二个线索会改变"
         "反应，但速度变化本身也符合简单 race 的预测。这个定义决定了我要测什么。",
@@ -209,6 +211,7 @@ def build(out_path: Path, figs: Path) -> None:
     # 4  framework
     s = kit.blank(prs)
     kit.header(s, "PURPOSE & FRAMEWORK", "One decision unit, two input routes")
+    kit.progress(s, stages, 1)
     kit.schem(s, "framework.png", 2.37, 1.55)
     kit.body(s, 1.15, 5.05, 11.0, 0.95,
              "Both senses feed the same decision unit; the question is how "
@@ -227,6 +230,7 @@ def build(out_path: Path, figs: Path) -> None:
     # 5  results: assertion title, figure, one caption sentence
     s = kit.blank(prs)
     kit.header(s, "RESULTS", "The second cue helps only when it leads")
+    kit.progress(s, stages, 2)
     kit.fig(s, "result_panel.png", 2.37, 1.30, 9.0, 4.55)
     kit.body(s, 1.15, 5.98, 11.0, 0.40,
              "Latency change against the lead of the second cue.",
@@ -237,7 +241,7 @@ def build(out_path: Path, figs: Path) -> None:
         "只有领先的线索才有效",
         "The second cue only helps when it leads the first. When the two "
         "arrive together, the response is no faster than the single-cue "
-        "baseline. That pattern is what the next experiment has to confirm.",
+        "baseline. The next experiment has to confirm that pattern.",
         "第二个线索只有在先到时才有帮助。两者同时到达时，反应并不比单线索基线更"
         "快。这个模式正是下一个实验要确认的。",
     )
@@ -245,6 +249,7 @@ def build(out_path: Path, figs: Path) -> None:
     # 6  summary text page
     s = kit.blank(prs)
     kit.header(s, "SUMMARY", "Summary")
+    kit.progress(s, stages, 3)
     kit.body(s, 0.9, 1.55, 11.6, 3.40,
              ["The question is decision-level, not just latency.",
               "The framework is one decision unit with two input routes.",
@@ -260,13 +265,13 @@ def build(out_path: Path, figs: Path) -> None:
     kit.notes(
         s,
         "总结三点，请教两个问题",
-        "Three points. The question is decision-level, the framework is one "
-        "decision unit with two input routes, and the first data support an "
-        "effect only when one cue leads. I would like the group's view on "
-        "the race null and on the control that would separate the routes.",
-        "三点。问题在决策层面；框架是一个决策单元加两路输入；首批数据只在某一"
-        "线索领先时支持效应。想请教大家：race 零模型是否合适，以及哪个对照能"
-        "分开这两条通路。",
+        "Three points. The question is decision-level, not just latency. The "
+        "framework is one decision unit with two input routes. The first data "
+        "support an effect only when one cue leads. I would like your view "
+        "on two things. Is race the right null here, and which control would "
+        "separate the routes?",
+        "三点。问题在决策层面，不只看潜伏期。框架是一个决策单元，接两路输入。首批数据只在某个线索领先时"
+        "支持效应。想请教大家两件事：race 零模型合不合适，哪个对照能分开这两条通路？",
     )
 
     kit.self_check(prs)

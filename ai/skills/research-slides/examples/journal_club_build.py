@@ -108,10 +108,10 @@ def schematic(out: Path, w: float, h: float, discussion: bool) -> Path:
 
 
 def build(out: Path, work: Path) -> None:
-    fig_side = bar_figure(work / "fig_side.png", 2.6, 1.9, "demo")
-    fig_a = bar_figure(work / "fig_a.png", 1.8, 1.3, "a")
-    fig_b = bar_figure(work / "fig_b.png", 1.4, 1.0, "b")
-    fig_backup = bar_figure(work / "fig_backup.png", 2.0, 1.2, "stats")
+    fig_side = bar_figure(work / "f1B.png", 2.6, 1.9, "demo")
+    fig_a = bar_figure(work / "f1H.png", 1.8, 1.3, "a")
+    fig_b = bar_figure(work / "f1I.png", 1.4, 1.0, "b")
+    fig_backup = bar_figure(work / "f1FGH.png", 2.0, 1.2, "stats")
     sch_bg = schematic(work / "sch_background.png", 8.2, 4.7, False)
     sch_dis = schematic(work / "sch_discussion.png", 5.6, 5.3, True)
 
@@ -129,8 +129,8 @@ def build(out: Path, work: Path) -> None:
         "A single small circuit can produce two courtship signals. The paper "
         "asks how one brain switches between an airborne song and a "
         "substrate-borne vibration. It answers with anatomy, optogenetics "
-        "and a rate model. I will follow that order. We start with the "
-        "behaviour.",
+        "and a rate model. I will follow that order, starting with the "
+        "behavior.",
         "一个小回路就能产生两种求偶信号。文章问的是一个大脑如何在空气传播的歌声"
         "与地面传播的振动之间切换。它用解剖、光遗传和速率模型来回答。我按这个顺序讲。"
         "先从行为开始。",
@@ -147,9 +147,9 @@ def build(out: Path, work: Path) -> None:
     kit.notes(
         s, "空气与地面两条通道",
         "The male sends song through air and vibration through the floor. "
-        "Song is made by one wing and sensed by the antennae; vibration "
-        "passes through the legs and is sensed by leg mechanosensors. Both "
-        "change female behaviour. So what was known about the brain?",
+        "Song is made by one wing and sensed by the antennae. Vibration "
+        "passes through the legs and is sensed by leg mechanosensors. Both signals "
+        "change female behavior. So what was already known about the brain?",
         "雄性把歌声送进空气，把振动送进地面。歌声由一只翅膀产生，由触角感知；"
         "振动经腿传递，由腿上的机械感受器感知。两者都会改变雌性的行为。"
         "那么，关于大脑已经知道什么？",
@@ -198,7 +198,7 @@ def build(out: Path, work: Path) -> None:
     )
     kit.notes(
         s, "结论止于何处",
-        "Two nodes are inferred, not shown. The vibration descending neuron "
+        "Two nodes in the model are inferred, not shown. The vibration descending neuron "
         "and the inhibitory cells are unidentified. Only activation, not "
         "blockade, was used to map P1a and pC2l. These limits do not "
         "overturn the model, but they bound it.",
@@ -222,13 +222,13 @@ def build(out: Path, work: Path) -> None:
     )
     kit.notes(
         s, "四点结论",
-        "Four claims survive the evidence. The signals are exclusive and "
-        "differ in statistics; choice follows movement; two central cell "
-        "types drive both outputs through separate pathways; and a small "
-        "rate model reproduces the dynamics. I will take questions.",
-        "有四条结论站得住：两种信号基本互斥且统计不同；选择跟随运动状态；"
-        "两类中央细胞通过独立通路驱动两种输出；一个小型速率模型复现了动力学。"
-        "接下来提问。",
+        "Four claims survive the evidence. The two signals are exclusive and "
+        "differ in their statistics. The choice between them follows the "
+        "pair's movement. Two central cell types drive both outputs through "
+        "separate pathways. And a small rate model reproduces the dynamics. "
+        "I will take questions.",
+        "有四条结论站得住。两种信号基本互斥，统计特征也不同。在两者之间怎么选，跟着这对果蝇的运动状态走。"
+        "两类中央细胞通过独立通路驱动两种输出。一个小型速率模型复现了这些动力学。接下来请大家提问。",
     )
 
     s = kit.slide_backup(
@@ -249,7 +249,11 @@ def build(out: Path, work: Path) -> None:
         "振动串约 2.8 秒，歌声段约 0.6 秒，两者很少重叠。",
     )
 
-    report = kit.self_check(prs)
+    # crops are named f<fig><panels> so fig() tags them.  A real deck passes
+    # paper="paper.pdf"; the panel list then comes from its legends.
+    report = kit.self_check(
+        prs, paper=None, panels=["1B", "1F", "1G", "1H", "1I"]
+    )
     prs.save(str(out))
     print(f"saved {out} ({report['slides']} slides)")
 
