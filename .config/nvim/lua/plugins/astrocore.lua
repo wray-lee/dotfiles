@@ -40,6 +40,9 @@ return {
     -- vim options can be configured here
     options = {
       opt = { -- vim.opt.<key>
+        -- Neovim 0.13 起 diffopt 变为 map 型选项，覆盖 AstroNvim 默认的 diffopt 设置
+        -- （其用 vim.list_extend 拼接 diffopt 会生成非法 table，导致 astrocore 配置报错）
+        diffopt = "internal,filler,closeoff,indent-heuristic,inline:char,algorithm:histogram,linematch:60",
         relativenumber = false, -- sets vim.opt.relativenumber
         number = true, -- sets vim.opt.number
         spell = false, -- sets vim.opt.spell
