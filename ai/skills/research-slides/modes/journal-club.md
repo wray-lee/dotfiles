@@ -154,8 +154,8 @@ ratio so they are never stretched.
 - **Never read numbers printed on a figure.**  Point to the comparison
   and say what it means; the audience reads the numbers.
 - **First sentence of every note is the conclusion**, in both English
-  and Chinese.  Then the evidence, then an explicit transition to the
-  next slide ("We start with ...", "The next question is ...").
+  and Chinese, then the evidence.  Register and note endings follow the
+  speaker-note rule in `SKILL.md`.
 - **All facts checked against the paper text.**  Extract the PDF text
   first and verify every claim, number and figure panel against it; do
   not rely on memory or the abstract alone.

@@ -157,10 +157,9 @@ def build(out_path: Path, figs: Path) -> None:
         "This deck is a worked example of the house slide style. It walks "
         "through the six-slide skeleton for progress reports. That is one "
         "question, a cited background, a framework, one result, and a "
-        "summary. I start with the single question behind the whole talk.",
+        "summary.",
         "这份幻灯是 house style 的示例。它走一遍进度报告常用的六页骨架：一个"
-        "问题、有引用的背景、一个框架、一个结果和总结。先从贯穿整个报告的"
-        "那个问题开始。",
+        "问题、有引用的背景、一个框架、一个结果和总结。",
     )
 
     # 2  one-question opener
@@ -179,10 +178,9 @@ def build(out_path: Path, figs: Path) -> None:
         "一个问题：第二个线索改变决策吗",
         "The whole report turns on one question. Does a second cue change "
         "the decision itself, or only make it faster? That distinction "
-        "decides what I have to measure. To make the question testable, I "
-        "first need a definition.",
+        "decides what I have to measure.",
         "整个报告只围绕一个问题：第二个线索是改变了决策本身，还是只是让同一个"
-        "决策更快？这个区分决定了我要测什么。要让它可检验，先要有一个定义。",
+        "决策更快？这个区分决定了我要测什么。",
     )
 
     # 3  background with a cited figure
@@ -221,10 +219,10 @@ def build(out_path: Path, figs: Path) -> None:
         s,
         "一个决策单元承接两路输入",
         "The framework is one decision unit fed by both senses. Each input "
-        "has its own route into the unit, and the routes can differ. The "
-        "rest of the deck asks what that unit does with the two inputs.",
-        "框架是一个决策单元，由两种感觉共同输入。每路输入进入单元的方式可以不同，"
-        "后面的报告就是问这个单元如何处理两路输入。",
+        "has its own route into the unit, and the routes can differ. How "
+        "does the unit combine the two inputs?",
+        "框架是一个决策单元，由两种感觉共同输入。每路输入进入单元的方式可以不同。"
+        "这个决策单元如何整合两路输入？",
     )
 
     # 5  results: assertion title, figure, one caption sentence

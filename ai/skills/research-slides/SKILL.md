@@ -31,16 +31,26 @@ Rules common to both modes:
 - Every literature figure carries its citation directly under it.
 - Main slides: no bullet lists; the first sentence of each speaker note is
   the conclusion; notes never read out numbers already printed on a figure.
-- Speaker notes are spoken sentences, because listeners spend their attention
-  on the content:
+- Speaker notes are a rehearsed conference talk, because listeners hear
+  each sentence once:
+  - register: "we" for our own work, "the authors" or "they" for others'
+    work, "I" for the talk ("I'll show ..."), contractions ("it's",
+    "doesn't"), and the eye guided to the figure ("On the left, each dot
+    is one animal"); every term and hedge the slide carries stays in;
   - one idea per sentence; it may carry its own reason or contrast
     ("..., so ...", "..., but ...");
   - 10-14 words, max 20;
   - subject and verb first;
   - join signposts to their content ("In panel A, the ...");
-  - Chinese sentences (ending at 。？！) run about 20-30 characters.
+  - end each note on the current slide's point;
+  - Chinese is natural spoken Chinese, sentences (ending at 。？！) about
+    20-30 characters, with the talk's English technical terms kept in
+    English.
 
-  Both extremes failed in real talks: written prose (mean 16 words, max 47)
+  Both extremes failed in real talks.  Written prose (mean 16 words, max 47)
   overloaded listeners, and fragments such as "First box." (mean 7) lost the
-  logic.  `self_check` prints the sentence statistics and flags drift.
+  logic.  In register, a stiff written script and a chatty journal-club
+  script both missed; the target sits between them, with no filler
+  ("basically", "so yeah") or jokes.  `self_check` prints the sentence
+  statistics and flags drift.
 - Render every slide and look at it before reporting done.

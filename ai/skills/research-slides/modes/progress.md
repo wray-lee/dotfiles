@@ -53,8 +53,7 @@ relaxes to 1.8x.
   - first sentence is the slide's conclusion;
   - never read out numbers already printed on a figure;
   - light on background, detailed on the user's own work;
-  - end with an explicit transition into the next slide;
-  - every promise made on one slide is kept on the next;
+  - register and note endings follow the speaker-note rule in `SKILL.md`;
   - English first, then `【中文】` Chinese translation, with a one-line
     Chinese `【Cue】` on top (`kit.notes` writes this format).
 

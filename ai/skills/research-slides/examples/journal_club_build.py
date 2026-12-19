@@ -129,11 +129,9 @@ def build(out: Path, work: Path) -> None:
         "A single small circuit can produce two courtship signals. The paper "
         "asks how one brain switches between an airborne song and a "
         "substrate-borne vibration. It answers with anatomy, optogenetics "
-        "and a rate model. I will follow that order, starting with the "
-        "behavior.",
+        "and a rate model.",
         "一个小回路就能产生两种求偶信号。文章问的是一个大脑如何在空气传播的歌声"
-        "与地面传播的振动之间切换。它用解剖、光遗传和速率模型来回答。我按这个顺序讲。"
-        "先从行为开始。",
+        "与地面传播的振动之间切换。它用解剖、光遗传和速率模型来回答。",
     )
 
     s = kit.slide_schematic_text(
@@ -149,10 +147,9 @@ def build(out: Path, work: Path) -> None:
         "The male sends song through air and vibration through the floor. "
         "Song is made by one wing and sensed by the antennae. Vibration "
         "passes through the legs and is sensed by leg mechanosensors. Both signals "
-        "change female behavior. So what was already known about the brain?",
+        "change female behavior.",
         "雄性把歌声送进空气，把振动送进地面。歌声由一只翅膀产生，由触角感知；"
-        "振动经腿传递，由腿上的机械感受器感知。两者都会改变雌性的行为。"
-        "那么，关于大脑已经知道什么？",
+        "振动经腿传递，由腿上的机械感受器感知。两者都会改变雌性的行为。",
     )
 
     s = kit.slide_fig_side(
@@ -182,11 +179,9 @@ def build(out: Path, work: Path) -> None:
         s, "两种信号互为替代",
         "The two signals are alternatives, not a fixed sequence. Males "
         "switch between them, and the switch is predicted by the pair's "
-        "movement: vibration needs a stationary pair. The next question is "
-        "which neurons drive each output.",
+        "movement: vibration needs a stationary pair.",
         "两种信号是替代关系，不是固定顺序。雄性在两者之间切换，而切换可以由"
-        "一对果蝇是否静止来预测：振动需要双方停住。下一个问题是，哪些神经元驱动"
-        "各自的输出。",
+        "一对果蝇是否静止来预测：振动需要双方停住。",
     )
 
     s = kit.slide_schematic_text(
@@ -222,11 +217,11 @@ def build(out: Path, work: Path) -> None:
     )
     kit.notes(
         s, "四点结论",
-        "Four claims survive the evidence. The two signals are exclusive and "
+        "Four claims survive the evidence. The two signals are largely exclusive and "
         "differ in their statistics. The choice between them follows the "
         "pair's movement. Two central cell types drive both outputs through "
         "separate pathways. And a small rate model reproduces the dynamics. "
-        "I will take questions.",
+        "I'm happy to take questions.",
         "有四条结论站得住。两种信号基本互斥，统计特征也不同。在两者之间怎么选，跟着这对果蝇的运动状态走。"
         "两类中央细胞通过独立通路驱动两种输出。一个小型速率模型复现了这些动力学。接下来请大家提问。",
     )
