@@ -1,0 +1,149 @@
+# ai-flavor-en-review.txt: review list (hits are listed and judged sentence by sentence; not a gate).
+# Single words over-used in LLM-era prose (Kobak et al. 2025 excess vocabulary and similar lists)
+# that still have legitimate scientific uses. Keep a hit only when the sentence needs that word.
+crucial
+crucially
+notably
+notable
+noteworthy
+importantly
+interestingly
+intriguing
+intriguingly
+remarkable
+remarkably
+striking
+strikingly
+comprehensive
+comprehensively
+insight
+insights
+highlight
+highlights
+highlighted
+highlighting
+landscape
+navigate
+navigates
+navigating
+seamless
+seamlessly
+holistic
+holistically
+profound
+profoundly
+unprecedented
+compelling
+compellingly
+endeavor
+endeavors
+embark
+embarks
+embarked
+embarking
+intricacies
+intricacy
+intricately
+nuance
+nuances
+hallmark
+hallmarks
+cornerstone
+cornerstones
+utilize
+utilizes
+utilized
+utilizing
+utilization
+bridge the gap
+bridges the gap
+bridging the gap
+in the context of
+a wide range of
+wide array of
+broad spectrum of
+vital
+vitally
+indispensable
+imperative
+elucidate
+elucidates
+elucidated
+elucidating
+elucidation
+unravel
+unravels
+unraveled
+unraveling
+unpack
+unpacks
+unpacked
+unpacking
+exemplify
+exemplifies
+exemplified
+exemplifying
+epitomize
+epitomizes
+linchpin
+breakthrough
+breakthroughs
+exciting
+fascinating
+astonishing
+extraordinary
+undeniable
+undeniably
+arguably
+aforementioned
+state-of-the-art
+state of the art
+paradigm shift
+fundamental shift
+taken together, these
+collectively, these
+in conclusion
+with this in mind
+
+# moved from the hard list in v1.1 (astra final M1: literal or legitimate uses exist in some fields)
+cutting edge
+invaluable
+myriad
+plethora
+boasts
+boasting
+shed light
+sheds light
+shedding light
+shed new light
+sheds new light
+shedding new light
+deeper understanding
+paint a picture
+paints a picture
+painting a picture
+offers a window into
+offer a window into
+provides a window into
+provide a window into
+vast array of
+in this section we
+in the following section we
+let us now
+turning now to
+played a crucial role
+played a pivotal role
+played a vital role
+played a key role
+playing a crucial role
+playing a pivotal role
+playing a vital role
+playing a key role
+we do not claim
+we are not claiming
+we make no claim
+this is not to say
+# moved from the hard list in v1.2 (astra final v1.1: literal uses in cutting-tool, cell-migration and virology papers)
+cutting-edge
+at the forefront of
+ever-evolving

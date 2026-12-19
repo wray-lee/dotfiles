@@ -1,0 +1,53 @@
+# ai-flavor-en.txt: hard list (zero hits required). Reusable across the user's research papers.
+# Filler formulas, promotional set phrases and chat residue that have no literal reading in empirical
+# research prose. Loader: one literal term per line, case-insensitive, \b only when the term starts and
+# ends with a letter or digit; no stemming. Direct quotations or object-language uses (a paper that studies
+# such phrases) are waived with a written note in the review log.
+# v1.2 2026-12-19, merged by nsmor-1102 from its v0 and the astra and agy reviews (astra final M1 applied).
+# Expressions with possible literal or legitimate uses live in ai-flavor-en-review.txt.
+
+# promotional labels and metaphors
+game-changing
+game changer
+game-changer
+ground-breaking
+pave the way
+paves the way
+paved the way
+paving the way
+open new avenues
+opens new avenues
+opening new avenues
+opens up new avenues
+unlock new insights
+unlocks new insights
+unlocking new insights
+profound insights
+rich insights
+valuable insights
+a new era of
+in today's rapidly evolving
+in today’s rapidly evolving
+
+# empty signposting and note-taking formulas
+it is important to note
+it should be noted
+it is noteworthy that
+it is interesting to note
+it is crucial to note
+it is essential to note
+it is important to emphasize
+it is worth mentioning
+it is worth emphasizing
+it is worth highlighting
+it bears mentioning
+needless to say
+it goes without saying
+
+# chat output pasted into a manuscript
+as an AI language model
+regenerate response
+here is the revised
+here's the revised
+here’s the revised
+I hope this helps
